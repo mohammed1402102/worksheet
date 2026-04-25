@@ -330,27 +330,6 @@
             </div>
         </div>
 
-        <!-- حفظ الاستجابة -->
-        <div class="mb-10 no-print">
-            <div class="flex items-center gap-3 mb-4 text-xl font-bold text-gray-800 bg-gray-50 p-2 rounded-lg border-r-4 border-indigo-500">
-                <span class="bg-indigo-500 text-white w-8 h-8 flex items-center justify-center rounded-full text-lg shadow-md">4</span>
-                إرسال الاستجابة
-            </div>
-
-            <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-5 shadow-sm space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-center">
-                    <div class="min-h-[52px] px-4 py-3 bg-white border border-indigo-100 rounded-xl text-gray-700 flex items-center">
-                        يتم حفظ: اسم الطالب، الشعبة، النتيجة، واختيارات الإجابة.
-                    </div>
-                    <button id="submit-response-btn" type="button" onclick="submitResponses()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl shadow transition duration-200">
-                        إرسال الاستجابة
-                    </button>
-                </div>
-
-                <div id="submission-status" class="hidden rounded-xl border px-4 py-3 text-base font-bold"></div>
-            </div>
-        </div>
-
         <div class="mt-8 mb-4 flex flex-col items-center justify-center no-print">
             <button onclick="checkAnswers()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-300 transform hover:scale-105 flex items-center gap-2 text-xl">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -375,9 +354,6 @@
 
     <!-- JavaScript للسحب والإفلات -->
     <script>
-        const submissionStorageKey = 'worksheetSubmission';
-        const submissionApiUrl = '';
-
         function allowDrop(ev) {
             ev.preventDefault();
         }
@@ -419,48 +395,6 @@
             if(dropTarget.classList.contains('drop-zone') || dropTarget.id === 'word-bank') {
                 dropTarget.appendChild(draggedElement);
             }
-        }
-
-        function setSubmissionStatus(message, type) {
-            const statusBox = document.getElementById('submission-status');
-
-            if (!statusBox) {
-                return;
-            }
-
-            statusBox.textContent = message;
-            statusBox.classList.remove(
-                'hidden',
-                'bg-red-50', 'border-red-200', 'text-red-700',
-                'bg-emerald-50', 'border-emerald-200', 'text-emerald-700',
-                'bg-amber-50', 'border-amber-200', 'text-amber-700'
-            );
-
-            if (type === 'success') {
-                statusBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
-            } else if (type === 'warning') {
-                statusBox.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-700');
-            } else {
-                statusBox.classList.add('bg-red-50', 'border-red-200', 'text-red-700');
-            }
-        }
-
-        function getDragAndDropAnswers() {
-            return Array.from(document.querySelectorAll('.draggable-word')).map(word => ({
-                wordId: word.id,
-                wordText: word.textContent.trim(),
-                expectedZone: word.getAttribute('data-correct-zone'),
-                selectedZone: word.parentElement ? word.parentElement.id : ''
-            }));
-        }
-
-        function getSelectAnswers() {
-            return Array.from(document.querySelectorAll('select[data-correct-ans]')).map((select, index) => ({
-                questionIndex: index + 1,
-                selectedValue: select.value,
-                selectedLabel: select.options[select.selectedIndex] ? select.options[select.selectedIndex].text : '',
-                correctValue: select.getAttribute('data-correct-ans')
-            }));
         }
 
         function gradeAnswers() {
@@ -507,32 +441,6 @@
             };
         }
 
-        function restoreSubmission() {
-            const savedSubmission = localStorage.getItem(submissionStorageKey);
-
-            if (!savedSubmission) {
-                return;
-            }
-
-            try {
-                const submission = JSON.parse(savedSubmission);
-                const studentNameInput = document.getElementById('student-name');
-                const classSectionInput = document.getElementById('class-section');
-
-                if (studentNameInput && submission.studentName && !studentNameInput.value) {
-                    studentNameInput.value = submission.studentName;
-                }
-
-                if (classSectionInput && submission.classSection) {
-                    classSectionInput.value = submission.classSection;
-                }
-
-                setSubmissionStatus(`آخر استجابة محفوظة: ${submission.studentName} - الشعبة ${submission.classSection || '-'} - ${submission.submittedAt}`, 'success');
-            } catch (error) {
-                localStorage.removeItem(submissionStorageKey);
-            }
-        }
-
         function checkAnswers() {
             const result = gradeAnswers();
             const resultDiv = document.getElementById('result-display');
@@ -548,70 +456,6 @@
 
             return result;
         }
-
-        async function submitResponses() {
-            const studentNameInput = document.getElementById('student-name');
-            const classSectionInput = document.getElementById('class-section');
-
-            const studentName = studentNameInput ? studentNameInput.value.trim() : '';
-            const classSection = classSectionInput ? classSectionInput.value : '';
-
-            if (!studentName) {
-                setSubmissionStatus('يرجى كتابة اسم الطالب أولًا قبل حفظ الاستجابة.', 'error');
-                if (studentNameInput) {
-                    studentNameInput.focus();
-                }
-                return;
-            }
-
-            if (!classSection) {
-                setSubmissionStatus('يرجى اختيار الشعبة قبل حفظ الاستجابة.', 'error');
-                if (classSectionInput) {
-                    classSectionInput.focus();
-                }
-                return;
-            }
-
-            const result = checkAnswers();
-            const submittedAt = new Date().toLocaleString('ar-SA');
-            const payload = {
-                studentName,
-                classSection,
-                submittedAt,
-                score: result.score,
-                total: result.total,
-                percentage: result.percentage,
-                dragAndDropAnswers: getDragAndDropAnswers(),
-                selectAnswers: getSelectAnswers()
-            };
-
-            localStorage.setItem(submissionStorageKey, JSON.stringify(payload));
-
-            if (!submissionApiUrl) {
-                setSubmissionStatus('تم حفظ آخر استجابة محليًا داخل المتصفح. لإرسال أسماء الطلاب فعليًا بعد النشر على GitHub Pages أضف رابط الخدمة في المتغير submissionApiUrl.', 'warning');
-                return;
-            }
-
-            try {
-                const response = await fetch(submissionApiUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                if (!response.ok) {
-                    throw new Error('فشل إرسال البيانات');
-                }
-
-                setSubmissionStatus(`تم حفظ استجابة ${studentName} بنجاح وإرسالها للخدمة المرتبطة.`, 'success');
-            } catch (error) {
-                setSubmissionStatus('تم حفظ الاستجابة محليًا لكن تعذر إرسالها للخدمة الخارجية. تأكد من رابط الخدمة وسياسة CORS.', 'error');
-            }
-        }
-
-        restoreSubmission();
 
     </script>
 </body>
